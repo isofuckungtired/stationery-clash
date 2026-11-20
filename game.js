@@ -21,14 +21,22 @@
   const resultSub = q("#sg-result-sub");
 
   const CARDS = [
-    { id: "pencil",  name: "鉛筆兵",   emoji: "✏️", cost: 2, hp: 90,  dmg: 18, range: 3.8, speed: 9,   atk: 0.8, count: 1, color: "#fde68a" },
-    { id: "clip",    name: "迴紋針群", emoji: "📎", cost: 2, hp: 55,  dmg: 12, range: 3.2, speed: 10,  atk: 0.7, count: 3, color: "#bfdbfe" },
-    { id: "pen",     name: "原子筆",   emoji: "🖊️", cost: 3, hp: 95,  dmg: 20, range: 8,   speed: 7,   atk: 1.0, count: 1, color: "#bbf7d0", ranged: true },
-    { id: "eraser",  name: "橡皮擦",   emoji: "🧽", cost: 3, hp: 230, dmg: 14, range: 3.5, speed: 6,   atk: 1.1, count: 1, color: "#fbcfe8" },
-    { id: "ruler",   name: "尺劍客",   emoji: "📏", cost: 4, hp: 100, dmg: 27, range: 12,  speed: 5,   atk: 1.2, count: 1, color: "#a7f3d0", ranged: true },
-    { id: "scissor", name: "剪刀手",   emoji: "✂️", cost: 4, hp: 110, dmg: 42, range: 3.5, speed: 11,  atk: 0.9, count: 1, color: "#e2e8f0" },
-    { id: "crayon",  name: "蠟筆炮",   emoji: "🖍️", cost: 5, hp: 150, dmg: 30, range: 10,  speed: 4,   atk: 1.4, count: 1, color: "#fed7aa", ranged: true, splash: 4 },
-    { id: "stapler", name: "訂書機",   emoji: "🗜️", cost: 6, hp: 430, dmg: 38, range: 3.2, speed: 4.5, atk: 1.3, count: 1, color: "#e9d5ff" },
+    { id: "pencil",  name: "鉛筆兵",   emoji: "✏️", cost: 2, hp: 90,  dmg: 18, range: 3.8, speed: 9,   atk: 0.8, count: 1, color: "#fde68a",
+      trait: "三連突刺", desc: "每第三次攻擊造成兩倍傷害", combo: true },
+    { id: "clip",    name: "迴紋針群", emoji: "📎", cost: 2, hp: 55,  dmg: 12, range: 3.2, speed: 10,  atk: 0.7, count: 4, color: "#bfdbfe",
+      trait: "糾纏減速", desc: "一次四隻，攻擊讓敵人變慢", slow: 1.6, slowPct: 0.5 },
+    { id: "pen",     name: "原子筆",   emoji: "🖊️", cost: 3, hp: 95,  dmg: 20, range: 8,   speed: 7,   atk: 1.0, count: 1, color: "#bbf7d0",
+      ranged: true, trait: "筆尖穿透", desc: "子彈貫穿多名敵人", pierce: 2 },
+    { id: "eraser",  name: "橡皮擦",   emoji: "🧽", cost: 3, hp: 230, dmg: 14, range: 3.5, speed: 6,   atk: 1.1, count: 1, color: "#fbcfe8",
+      trait: "自我修補", desc: "擦掉傷害，每秒回復生命", regen: 14 },
+    { id: "ruler",   name: "尺劍客",   emoji: "📏", cost: 4, hp: 100, dmg: 27, range: 13,  speed: 5,   atk: 1.2, count: 1, color: "#a7f3d0",
+      ranged: true, trait: "超長射程", desc: "射程極遠並貫穿三名敵人", pierce: 3 },
+    { id: "scissor", name: "剪刀手",   emoji: "✂️", cost: 4, hp: 110, dmg: 42, range: 3.5, speed: 11,  atk: 0.9, count: 1, color: "#e2e8f0",
+      trait: "剪刀斬殺", desc: "對低血量目標造成兩倍傷害", execute: 0.3 },
+    { id: "crayon",  name: "蠟筆炮",   emoji: "🖍️", cost: 5, hp: 150, dmg: 30, range: 10,  speed: 4,   atk: 1.4, count: 1, color: "#fed7aa",
+      ranged: true, trait: "塗鴉轟炸", desc: "範圍傷害並減慢敵人", splash: 4.5, slow: 2, slowPct: 0.65 },
+    { id: "stapler", name: "訂書機",   emoji: "🗜️", cost: 6, hp: 430, dmg: 38, range: 3.2, speed: 4.5, atk: 1.3, count: 1, color: "#e9d5ff",
+      trait: "訂書釘住", desc: "攻擊時短暫定身目標", stun: 0.7 },
   ];
 
   const X_SCALE = 0.62;
@@ -113,10 +121,12 @@
       const btn = document.createElement("button");
       btn.className = "sg-card" + (state.selected === i ? " selected" : "") + (card.cost > state.elixir ? " poor" : "");
       btn.style.setProperty("--sg-card", card.color);
+      btn.title = card.name + "（" + card.cost + " ⚡）— " + card.desc;
       btn.innerHTML =
         '<span class="sg-cost">' + card.cost + "</span>" +
         '<div class="sg-card-emoji">' + card.emoji + "</div>" +
-        '<div class="sg-card-name">' + card.name + "</div>";
+        '<div class="sg-card-name">' + card.name + "</div>" +
+        '<div class="sg-card-trait">' + card.trait + "</div>";
       btn.addEventListener("click", () => {
         if (!state.running) return;
         if (card.cost > state.elixir) { flashHint("⚡ 能量不足"); return; }
@@ -143,6 +153,7 @@
         x: clamp(x + offset, 3, 97),
         y: clamp(y + (card.count > 1 ? (i % 2) * 2 : 0), 3, 97),
         hp: card.hp, maxHp: card.hp, cd: Math.random() * 0.3, alive: true, el: null,
+        hits: 0, slowUntil: 0, slowPct: 1, stunUntil: 0,
       };
       const el = document.createElement("div");
       el.className = "sg-unit " + team + (card.count > 1 ? " count3" : "");
@@ -195,12 +206,25 @@
     return towerBest;
   }
 
-  function applyDamage(target, dmg, attackerTeam) {
+  function applyDamage(target, dmg, attackerTeam, effects) {
     if (!target || !target.alive) return;
-    target.hp -= dmg;
-    target.el.classList.add("hit");
-    setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
-    floater("-" + dmg, target);
+    const now = performance.now();
+    let final = dmg;
+    if (effects && effects.execute && target.hp / target.maxHp <= effects.execute) {
+      final *= 2;
+      floater("斬殺!", target);
+    }
+    target.hp -= final;
+    if (effects && effects.slow) {
+      target.slowUntil = now + effects.slow * 1000;
+      target.slowPct = effects.slowPct || 0.5;
+    }
+    if (effects && effects.stun) target.stunUntil = now + effects.stun * 1000;
+    if (target.el) {
+      target.el.classList.add("hit");
+      setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
+    }
+    floater("-" + final, target);
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
@@ -210,17 +234,25 @@
     }
   }
 
-  function dealDamage(target, dmg, splash, attackerTeam) {
+  function dealDamage(target, dmg, splash, attackerTeam, effects, pierce) {
     if (!target) return;
-    if (!splash) { applyDamage(target, dmg, attackerTeam); return; }
+    if (!splash && !pierce) { applyDamage(target, dmg, attackerTeam, effects); return; }
+    if (pierce) {
+      applyDamage(target, dmg, attackerTeam, effects);
+      const others = state.units
+        .filter((e) => e.team !== attackerTeam && e.alive && e !== target && dist(e, target) <= 6)
+        .slice(0, pierce);
+      for (const e of others) applyDamage(e, dmg, attackerTeam, effects);
+      return;
+    }
     const victims = state.units.concat(state.towers);
     for (const e of victims) {
       if (e.team === attackerTeam || !e.alive) continue;
-      if (dist(e, target) <= splash) applyDamage(e, dmg, attackerTeam);
+      if (dist(e, target) <= splash) applyDamage(e, dmg, attackerTeam, effects);
     }
   }
 
-  function shoot(source, target, dmg, splash, team, color, towerShot) {
+  function shoot(source, target, dmg, splash, team, color, towerShot, pierce, effects) {
     const el = document.createElement("div");
     el.className = "sg-bullet" + (splash ? " splash" : "") + (towerShot ? " tower" : "");
     if (color) el.style.setProperty("--sg-bullet", color);
@@ -228,31 +260,45 @@
     state.projectiles.push({
       x: source.x, y: source.y,
       target, tx: target.x, ty: target.y,
-      dmg, splash, team, el,
+      dmg, splash, team, el, pierce: pierce || 0, effects: effects || null,
     });
   }
 
   function updateUnits(dt) {
+    const now = performance.now();
     for (const u of state.units) {
       if (!u.alive) continue;
+      if (u.card.regen) u.hp = Math.min(u.maxHp, u.hp + u.card.regen * dt);
+      if (now < u.stunUntil) continue;
+
       const target = pickTarget(u);
       if (!target) continue;
       const d = dist(u, target);
+      const slowFactor = now < u.slowUntil ? u.slowPct : 1;
       if (d > u.card.range) {
         const dx = (target.x - u.x) * X_SCALE;
         const dy = target.y - u.y;
         const len = Math.hypot(dx, dy) || 1;
-        const step = u.card.speed * dt;
+        const step = u.card.speed * dt * slowFactor;
         u.x = clamp(u.x + (dx / len) / X_SCALE * step, 2, 98);
         u.y = clamp(u.y + (dy / len) * step, 2, 98);
       }
-      u.cd -= dt;
+      u.cd -= dt * slowFactor;
       if (u.cd <= 0 && d <= u.card.range) {
         u.cd = u.card.atk;
+        let dmg = u.card.dmg;
+        const effects = {};
+        if (u.card.combo) {
+          u.hits++;
+          if (u.hits % 3 === 0) { dmg *= 2; floater("突刺!", u); }
+        }
+        if (u.card.execute) effects.execute = u.card.execute;
+        if (u.card.slow) { effects.slow = u.card.slow; effects.slowPct = u.card.slowPct; }
+        if (u.card.stun) effects.stun = u.card.stun;
         if (u.card.ranged) {
-          shoot(u, target, u.card.dmg, u.card.splash || 0, u.team, u.card.color, false);
+          shoot(u, target, dmg, u.card.splash || 0, u.team, u.card.color, false, u.card.pierce || 0, effects);
         } else {
-          dealDamage(target, u.card.dmg, 0, u.team);
+          dealDamage(target, dmg, 0, u.team, effects, 0);
         }
       }
     }
@@ -261,7 +307,7 @@
 
   function updateTowers(dt) {
     for (const t of state.towers) {
-      if (!t.alive) continue;
+      if (!t.alive || performance.now() < (t.stunUntil || 0)) continue;
       t.cd -= dt;
       if (t.cd > 0) continue;
       let best = null, bestD = Infinity;
@@ -285,7 +331,7 @@
       const len = Math.hypot(dx, dy);
       const step = 75 * dt;
       if (len <= step || len < 0.6) {
-        dealDamage(p.target, p.dmg, p.splash, p.team);
+        dealDamage(p.target, p.dmg, p.splash, p.team, p.effects, p.pierce);
         p.el.remove();
         p.done = true;
       } else {

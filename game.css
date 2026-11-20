@@ -272,7 +272,7 @@
   box-shadow: 0 3px 8px rgba(15,23,42,0.18);
   padding: 6px 2px 4px;
   cursor: pointer;
-  min-height: 82px;
+  min-height: 96px;
   transition: transform 0.12s, box-shadow 0.12s, opacity 0.12s;
   text-align: center;
   font-family: inherit;
@@ -284,7 +284,7 @@
 }
 .sg-card.poor { opacity: 0.45; filter: grayscale(0.7); cursor: not-allowed; }
 
-.sg-card .sg-card-emoji { font-size: 26px; line-height: 1.1; }
+.sg-card .sg-card-emoji { font-size: 24px; line-height: 1.1; }
 .sg-card .sg-card-name {
   font-size: 10px;
   font-weight: 800;
@@ -293,6 +293,16 @@
   text-overflow: ellipsis;
   margin-top: 2px;
 }
+.sg-card .sg-card-trait {
+  font-size: 9px;
+  font-weight: 700;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.sg-card:hover .sg-card-trait { color: #374151; }
 .sg-card .sg-cost {
   position: absolute;
   top: -8px;
