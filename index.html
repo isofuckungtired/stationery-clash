@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文具大亂鬥</title>
+  <link rel="stylesheet" href="game.css">
+  <style>
+    body { margin: 0; padding: 12px; background: #f1f5f9; }
+  </style>
+</head>
+<body>
+<div class="sg-root">
+  <div class="sg-header">
+    <div class="sg-title">📚 文具大亂鬥 <small>CLASH OF STATIONERY</small></div>
+    <div class="sg-header-right">
+      <span class="sg-timer" id="sg-timer">03:00</span>
+      <span class="sg-wins" id="sg-wins">🏆 0</span>
+      <button class="sg-btn" id="sg-restart">重新開始</button>
+    </div>
+  </div>
+
+  <div class="sg-stage">
+    <div class="sg-arena" id="sg-arena">
+      <div class="sg-lane sg-lane-left"></div>
+      <div class="sg-lane sg-lane-mid"></div>
+      <div class="sg-lane sg-lane-right"></div>
+      <div class="sg-river"></div>
+      <div class="sg-bridge sg-bridge-left"></div>
+      <div class="sg-bridge sg-bridge-mid"></div>
+      <div class="sg-bridge sg-bridge-right"></div>
+      <div class="sg-towers" id="sg-towers"></div>
+      <div class="sg-units" id="sg-units"></div>
+      <div class="sg-fx" id="sg-fx"></div>
+    </div>
+  </div>
+
+  <div class="sg-elixir">
+    <span class="sg-bolt">⚡</span>
+    <div class="sg-elixir-track"><div class="sg-elixir-fill" id="sg-elixir-fill"></div></div>
+    <span class="sg-elixir-text" id="sg-elixir-text">6 / 10</span>
+  </div>
+
+  <div class="sg-hand" id="sg-hand"></div>
+  <div class="sg-next" id="sg-next"></div>
+  <div class="sg-hint" id="sg-hint">選一張卡片，再點擊我方半場（下半場）出兵</div>
+
+  <div class="sg-overlay hidden" id="sg-overlay">
+    <div class="sg-result">
+      <div class="sg-result-emoji" id="sg-result-emoji">🏆</div>
+      <div class="sg-result-title" id="sg-result-title">你贏了！</div>
+      <div class="sg-result-sub" id="sg-result-sub"></div>
+      <button class="sg-btn sg-btn-big" id="sg-again">再玩一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // game.js 原本由 Gradio 提供 element，這裡改用頁面上的 .sg-root
+  window.element = document.querySelector('.sg-root');
+</script>
+<script src="game.js"></script>
+</body>
+</html>
