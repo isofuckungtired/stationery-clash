@@ -12,6 +12,8 @@ pinned: false
 
 # 📚 文具大亂鬥
 
+GitHub 原始碼：https://github.com/isofuckungtired/stationery-clash
+
 3 路線即時卡片對戰：選卡片 → 點擊我方半場出兵 → 拆掉敵方國王塔獲勝。
 
 ## 卡片特色一覽
