@@ -1,18 +1,25 @@
+import os
+from pathlib import Path
+
 import gradio as gr
 
+BASE_DIR = Path(__file__).parent
+GAME_HTML = (BASE_DIR / "game_template.html").read_text(encoding="utf-8")
+GAME_CSS = (BASE_DIR / "game.css").read_text(encoding="utf-8")
+GAME_JS = (BASE_DIR / "game.js").read_text(encoding="utf-8")
 
-def greet(name: str) -> str:
-    """Return a friendly greeting for the given name."""
-    name = name.strip() or "World"
-    return f"Hello, {name}! 👋"
+
+with gr.Blocks(title="文具大亂鬥") as demo:
+    gr.HTML(
+        value="",
+        html_template=GAME_HTML,
+        css_template=GAME_CSS,
+        js_on_load=GAME_JS,
+    )
 
 
-demo = gr.Interface(
-    fn=greet,
-    inputs=gr.Textbox(label="Your name", placeholder="Type your name here"),
-    outputs=gr.Textbox(label="Greeting"),
-    title="Zxcvbnm",
-    description="Edit app.py in VS Code, then push to Hugging Face to update this Space.",
-)
-
-demo.launch()
+if __name__ == "__main__":
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=int(os.environ.get("PORT", "7860")),
+    )

@@ -1,0 +1,410 @@
+(() => {
+  if (element.dataset.sgReady) return;
+  element.dataset.sgReady = "1";
+
+  const q = (sel) => element.querySelector(sel);
+  const arena = q("#sg-arena");
+  if (!arena) return;
+  const towersLayer = q("#sg-towers");
+  const unitsLayer = q("#sg-units");
+  const fxLayer = q("#sg-fx");
+  const handEl = q("#sg-hand");
+  const nextEl = q("#sg-next");
+  const hintEl = q("#sg-hint");
+  const timerEl = q("#sg-timer");
+  const winsEl = q("#sg-wins");
+  const fillEl = q("#sg-elixir-fill");
+  const elixirTextEl = q("#sg-elixir-text");
+  const overlay = q("#sg-overlay");
+  const resultEmoji = q("#sg-result-emoji");
+  const resultTitle = q("#sg-result-title");
+  const resultSub = q("#sg-result-sub");
+
+  const CARDS = [
+    { id: "pencil",  name: "鉛筆兵",   emoji: "✏️", cost: 2, hp: 90,  dmg: 18, range: 3.8, speed: 9,   atk: 0.8, count: 1, color: "#fde68a" },
+    { id: "clip",    name: "迴紋針群", emoji: "📎", cost: 2, hp: 55,  dmg: 12, range: 3.2, speed: 10,  atk: 0.7, count: 3, color: "#bfdbfe" },
+    { id: "pen",     name: "原子筆",   emoji: "🖊️", cost: 3, hp: 95,  dmg: 20, range: 8,   speed: 7,   atk: 1.0, count: 1, color: "#bbf7d0", ranged: true },
+    { id: "eraser",  name: "橡皮擦",   emoji: "🧽", cost: 3, hp: 230, dmg: 14, range: 3.5, speed: 6,   atk: 1.1, count: 1, color: "#fbcfe8" },
+    { id: "ruler",   name: "尺劍客",   emoji: "📏", cost: 4, hp: 100, dmg: 27, range: 12,  speed: 5,   atk: 1.2, count: 1, color: "#a7f3d0", ranged: true },
+    { id: "scissor", name: "剪刀手",   emoji: "✂️", cost: 4, hp: 110, dmg: 42, range: 3.5, speed: 11,  atk: 0.9, count: 1, color: "#e2e8f0" },
+    { id: "crayon",  name: "蠟筆炮",   emoji: "🖍️", cost: 5, hp: 150, dmg: 30, range: 10,  speed: 4,   atk: 1.4, count: 1, color: "#fed7aa", ranged: true, splash: 4 },
+    { id: "stapler", name: "訂書機",   emoji: "🗜️", cost: 6, hp: 430, dmg: 38, range: 3.2, speed: 4.5, atk: 1.3, count: 1, color: "#e9d5ff" },
+  ];
+
+  const X_SCALE = 0.62;
+  const dist = (a, b) => Math.hypot((a.x - b.x) * X_SCALE, a.y - b.y);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  let state;
+  let last = performance.now();
+  let hintToken = 0;
+
+  function getWins() {
+    try { return parseInt(localStorage.getItem("sg_wins") || "0", 10) || 0; }
+    catch (e) { return 0; }
+  }
+  function setWins(v) {
+    try { localStorage.setItem("sg_wins", String(v)); } catch (e) {}
+  }
+
+  function makeTower(team, type, x, y, hp, dmg, range, atk, lane) {
+    const t = {
+      isTower: true, team, type, x, y, lane,
+      hp, maxHp: hp, dmg, range, atk, cd: 0, alive: true, el: null,
+    };
+    const el = document.createElement("div");
+    el.className = "sg-tower " + team + " " + type;
+    el.innerHTML =
+      '<span class="sg-tower-icon">' + (type === "king" ? "🏰" : "🗼") + "</span>" +
+      '<div class="sg-hpbar"><div class="sg-hpfill"></div></div>';
+    towersLayer.appendChild(el);
+    t.el = el;
+    return t;
+  }
+
+  function reset() {
+    towersLayer.innerHTML = "";
+    unitsLayer.innerHTML = "";
+    fxLayer.innerHTML = "";
+    overlay.classList.add("hidden");
+
+    state = {
+      running: true,
+      time: 180,
+      elixir: 6,
+      enemyElixir: 6,
+      deck: [],
+      hand: [],
+      selected: -1,
+      units: [],
+      projectiles: [],
+      aiTimer: 3,
+      wins: getWins(),
+    };
+    const all = shuffle(CARDS);
+    state.hand = all.slice(0, 4);
+    state.deck = all.slice(4);
+
+    state.towers = [
+      makeTower("player", "king",    50, 90, 1100, 32, 16, 1.1, null),
+      makeTower("player", "princess", 20, 72, 650,  26, 15, 0.9, "left"),
+      makeTower("player", "princess", 80, 72, 650,  26, 15, 0.9, "right"),
+      makeTower("enemy",  "king",    50, 10, 1100, 32, 16, 1.1, null),
+      makeTower("enemy",  "princess", 20, 28, 650,  26, 15, 0.9, "left"),
+      makeTower("enemy",  "princess", 80, 28, 650,  26, 15, 0.9, "right"),
+    ];
+
+    winsEl.textContent = "🏆 " + state.wins;
+    renderHand();
+    render();
+  }
+
+  function renderHand() {
+    handEl.innerHTML = "";
+    state.hand.forEach((card, i) => {
+      const btn = document.createElement("button");
+      btn.className = "sg-card" + (state.selected === i ? " selected" : "") + (card.cost > state.elixir ? " poor" : "");
+      btn.style.setProperty("--sg-card", card.color);
+      btn.innerHTML =
+        '<span class="sg-cost">' + card.cost + "</span>" +
+        '<div class="sg-card-emoji">' + card.emoji + "</div>" +
+        '<div class="sg-card-name">' + card.name + "</div>";
+      btn.addEventListener("click", () => {
+        if (!state.running) return;
+        if (card.cost > state.elixir) { flashHint("⚡ 能量不足"); return; }
+        state.selected = state.selected === i ? -1 : i;
+        renderHand();
+      });
+      handEl.appendChild(btn);
+    });
+    const nxt = state.deck[0];
+    nextEl.textContent = "下一張：" + nxt.emoji + " " + nxt.name + "（" + nxt.cost + " ⚡）";
+  }
+
+  function flashHint(text) {
+    const token = ++hintToken;
+    hintEl.textContent = text;
+    setTimeout(() => { if (hintToken === token) hintEl.textContent = "選一張卡片，再點擊我方半場（下半場）出兵"; }, 1200);
+  }
+
+  function spawn(team, card, x, y) {
+    for (let i = 0; i < card.count; i++) {
+      const offset = card.count > 1 ? (i - (card.count - 1) / 2) * 4 : 0;
+      const u = {
+        isTower: false, team, card,
+        x: clamp(x + offset, 3, 97),
+        y: clamp(y + (card.count > 1 ? (i % 2) * 2 : 0), 3, 97),
+        hp: card.hp, maxHp: card.hp, cd: Math.random() * 0.3, alive: true, el: null,
+      };
+      const el = document.createElement("div");
+      el.className = "sg-unit " + team + (card.count > 1 ? " count3" : "");
+      el.innerHTML =
+        '<span class="sg-emoji">' + card.emoji + "</span>" +
+        '<div class="sg-hpbar small"><div class="sg-hpfill"></div></div>';
+      unitsLayer.appendChild(el);
+      u.el = el;
+      state.units.push(u);
+    }
+    burst(x, y, card.color, card.count > 1 ? "✨" : "💫");
+  }
+
+  function burst(x, y, color, text) {
+    const el = document.createElement("div");
+    el.className = "sg-floater";
+    el.textContent = text;
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.color = color;
+    fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
+  function floater(text, ent) {
+    const el = document.createElement("div");
+    el.className = "sg-floater";
+    el.textContent = text;
+    el.style.left = ent.x + "%";
+    el.style.top = ent.y + "%";
+    fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
+  function pickTarget(u) {
+    let best = null, bestD = Infinity;
+    for (const e of state.units) {
+      if (e.team === u.team || !e.alive) continue;
+      const d = dist(u, e);
+      if (d < bestD && d < 16) { bestD = d; best = e; }
+    }
+    if (best) return best;
+    let towerBest = null, td = Infinity;
+    for (const t of state.towers) {
+      if (t.team === u.team || !t.alive) continue;
+      let d = dist(u, t);
+      if (t.type === "king") d += 5;
+      if (d < td) { td = d; towerBest = t; }
+    }
+    return towerBest;
+  }
+
+  function applyDamage(target, dmg, attackerTeam) {
+    if (!target || !target.alive) return;
+    target.hp -= dmg;
+    target.el.classList.add("hit");
+    setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
+    floater("-" + dmg, target);
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      if (target.el) target.el.remove();
+      target.el = null;
+      burst(target.x, target.y, "#f87171", "💥");
+    }
+  }
+
+  function dealDamage(target, dmg, splash, attackerTeam) {
+    if (!target) return;
+    if (!splash) { applyDamage(target, dmg, attackerTeam); return; }
+    const victims = state.units.concat(state.towers);
+    for (const e of victims) {
+      if (e.team === attackerTeam || !e.alive) continue;
+      if (dist(e, target) <= splash) applyDamage(e, dmg, attackerTeam);
+    }
+  }
+
+  function shoot(source, target, dmg, splash, team, color, towerShot) {
+    const el = document.createElement("div");
+    el.className = "sg-bullet" + (splash ? " splash" : "") + (towerShot ? " tower" : "");
+    if (color) el.style.setProperty("--sg-bullet", color);
+    fxLayer.appendChild(el);
+    state.projectiles.push({
+      x: source.x, y: source.y,
+      target, tx: target.x, ty: target.y,
+      dmg, splash, team, el,
+    });
+  }
+
+  function updateUnits(dt) {
+    for (const u of state.units) {
+      if (!u.alive) continue;
+      const target = pickTarget(u);
+      if (!target) continue;
+      const d = dist(u, target);
+      if (d > u.card.range) {
+        const dx = (target.x - u.x) * X_SCALE;
+        const dy = target.y - u.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const step = u.card.speed * dt;
+        u.x = clamp(u.x + (dx / len) / X_SCALE * step, 2, 98);
+        u.y = clamp(u.y + (dy / len) * step, 2, 98);
+      }
+      u.cd -= dt;
+      if (u.cd <= 0 && d <= u.card.range) {
+        u.cd = u.card.atk;
+        if (u.card.ranged) {
+          shoot(u, target, u.card.dmg, u.card.splash || 0, u.team, u.card.color, false);
+        } else {
+          dealDamage(target, u.card.dmg, 0, u.team);
+        }
+      }
+    }
+    state.units = state.units.filter((u) => u.alive);
+  }
+
+  function updateTowers(dt) {
+    for (const t of state.towers) {
+      if (!t.alive) continue;
+      t.cd -= dt;
+      if (t.cd > 0) continue;
+      let best = null, bestD = Infinity;
+      for (const u of state.units) {
+        if (u.team === t.team || !u.alive) continue;
+        const d = dist(t, u);
+        if (d < bestD && d <= t.range) { bestD = d; best = u; }
+      }
+      if (best) {
+        t.cd = t.atk;
+        shoot(t, best, t.dmg, 0, t.team, "#fbbf24", true);
+      }
+    }
+  }
+
+  function updateProjectiles(dt) {
+    for (const p of state.projectiles) {
+      if (p.target && p.target.alive) { p.tx = p.target.x; p.ty = p.target.y; }
+      const dx = (p.tx - p.x) * X_SCALE;
+      const dy = p.ty - p.y;
+      const len = Math.hypot(dx, dy);
+      const step = 75 * dt;
+      if (len <= step || len < 0.6) {
+        dealDamage(p.target, p.dmg, p.splash, p.team);
+        p.el.remove();
+        p.done = true;
+      } else {
+        p.x += (dx / len) / X_SCALE * step;
+        p.y += (dy / len) * step;
+        p.el.style.left = p.x + "%";
+        p.el.style.top = p.y + "%";
+      }
+    }
+    state.projectiles = state.projectiles.filter((p) => !p.done);
+  }
+
+  function render() {
+    const m = Math.floor(Math.max(0, state.time) / 60);
+    const s = Math.floor(Math.max(0, state.time) % 60);
+    timerEl.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    fillEl.style.width = (state.elixir / 10 * 100) + "%";
+    elixirTextEl.textContent = Math.floor(state.elixir) + " / 10";
+    for (const t of state.towers) {
+      if (!t.el) continue;
+      t.el.style.left = t.x + "%";
+      t.el.style.top = t.y + "%";
+      const fill = t.el.querySelector(".sg-hpfill");
+      if (fill) fill.style.width = (t.hp / t.maxHp * 100) + "%";
+    }
+    for (const u of state.units) {
+      if (!u.el) continue;
+      u.el.style.left = u.x + "%";
+      u.el.style.top = u.y + "%";
+      const fill = u.el.querySelector(".sg-hpfill");
+      if (fill) fill.style.width = (u.hp / u.maxHp * 100) + "%";
+    }
+    for (const btn of handEl.children) {
+      const card = state.hand[Array.prototype.indexOf.call(handEl.children, btn)];
+      if (card) btn.classList.toggle("poor", card.cost > state.elixir);
+    }
+  }
+
+  function score(team) {
+    let total = 0;
+    for (const t of state.towers) {
+      if (t.team !== team || !t.alive) continue;
+      total += t.type === "king" ? 3 : 1;
+    }
+    return total;
+  }
+
+  function endGame(win, draw) {
+    if (!state.running) return;
+    state.running = false;
+    if (win) {
+      state.wins += 1;
+      setWins(state.wins);
+      winsEl.textContent = "🏆 " + state.wins;
+    }
+    resultEmoji.textContent = draw ? "🤝" : (win ? "🏆" : "💔");
+    resultTitle.textContent = draw ? "平手！" : (win ? "你贏了！" : "再接再厲！");
+    resultSub.textContent = draw
+      ? "雙方塔數相同，實力不分上下"
+      : (win ? "成功拆掉敵方國王塔 🎉" : "敵方國王塔還站著，再試一次吧");
+    overlay.classList.remove("hidden");
+  }
+
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (state && state.running) {
+      state.time -= dt;
+      state.elixir = Math.min(10, state.elixir + dt / 2.6);
+      state.enemyElixir = Math.min(10, state.enemyElixir + dt / 3.2);
+
+      state.aiTimer -= dt;
+      if (state.aiTimer <= 0) {
+        state.aiTimer = 2 + Math.random() * 2;
+        const affordable = CARDS.filter((c) => c.cost <= state.enemyElixir);
+        if (affordable.length) {
+          const c = affordable[Math.floor(Math.random() * affordable.length)];
+          state.enemyElixir -= c.cost;
+          spawn("enemy", c, 15 + Math.random() * 70, 16 + Math.random() * 12);
+        }
+      }
+
+      updateUnits(dt);
+      updateTowers(dt);
+      updateProjectiles(dt);
+
+      const playerKing = state.towers[0];
+      const enemyKing = state.towers[3];
+      if (!playerKing.alive) endGame(false, false);
+      else if (!enemyKing.alive) endGame(true, false);
+      else if (state.time <= 0) {
+        const a = score("player"), b = score("enemy");
+        endGame(a > b, a === b);
+      }
+      render();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  arena.addEventListener("click", (e) => {
+    if (!state.running || state.selected < 0) return;
+    const rect = arena.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width * 100;
+    const y = (e.clientY - rect.top) / rect.height * 100;
+    if (y < 56) { flashHint("請點我方半場（下半場）出兵"); return; }
+    const card = state.hand[state.selected];
+    if (!card || card.cost > state.elixir) return;
+    state.elixir -= card.cost;
+    spawn("player", card, x, y);
+    state.deck.push(card);
+    state.hand[state.selected] = state.deck.shift();
+    state.selected = -1;
+    renderHand();
+    render();
+  });
+
+  q("#sg-restart").addEventListener("click", reset);
+  q("#sg-again").addEventListener("click", reset);
+
+  reset();
+  requestAnimationFrame(loop);
+})();
