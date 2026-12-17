@@ -55,6 +55,132 @@
   let last = performance.now();
   let hintToken = 0;
 
+  // ---------- 音效：WebAudio 合成，不需要外部音效檔 ----------
+  const soundBtn = q("#sg-sound");
+  let soundOn = true;
+  try { soundOn = localStorage.getItem("sg_sound") !== "off"; } catch (e) {}
+  let audioCtx = null;
+  const lastSfx = Object.create(null);
+  const SFX = {
+    select: [{ f: 660, t: 0, d: 0.06, type: "sine", v: 0.05 }, { f: 990, t: 0.05, d: 0.07, type: "sine", v: 0.04 }],
+    deny: [{ f: 200, to: 130, t: 0, d: 0.16, type: "square", v: 0.04 }],
+    deploy: [{ f: 240, to: 520, t: 0, d: 0.13, type: "triangle", v: 0.07 }, { f: 780, t: 0.08, d: 0.09, type: "sine", v: 0.04 }],
+    shoot: [{ f: 900, to: 500, t: 0, d: 0.05, type: "square", v: 0.022 }],
+    hit: [{ f: 260, to: 150, t: 0, d: 0.055, type: "triangle", v: 0.045 }],
+    crit: [{ f: 170, to: 80, t: 0, d: 0.14, type: "sawtooth", v: 0.07 }, { f: 880, t: 0.02, d: 0.1, type: "square", v: 0.03 }],
+    boom: [{ f: 140, to: 45, t: 0, d: 0.3, type: "sawtooth", v: 0.09 }, { f: 70, to: 35, t: 0.03, d: 0.32, type: "triangle", v: 0.06 }],
+    win: [523, 659, 784, 1047].map((f, i) => ({ f, t: i * 0.12, d: 0.16, type: "sine", v: 0.06 })),
+    lose: [392, 330, 262].map((f, i) => ({ f, t: i * 0.16, d: 0.22, type: "triangle", v: 0.05 })),
+  };
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+
+  function sfx(name) {
+    if (!soundOn) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const nowMs = performance.now();
+    const gap = name === "hit" ? 60 : name === "shoot" ? 90 : 25;
+    if (nowMs - (lastSfx[name] || 0) < gap) return;
+    lastSfx[name] = nowMs;
+    const notes = SFX[name];
+    if (!notes) return;
+    const t0 = ctx.currentTime;
+    for (const n of notes) {
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = n.type || "sine";
+        osc.frequency.setValueAtTime(n.f, t0 + n.t);
+        if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to, t0 + n.t + n.d);
+        gain.gain.setValueAtTime(0.0001, t0 + n.t);
+        gain.gain.exponentialRampToValueAtTime(n.v, t0 + n.t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.t + n.d);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0 + n.t);
+        osc.stop(t0 + n.t + n.d + 0.02);
+      } catch (e) {}
+    }
+  }
+
+  function initSoundButton() {
+    if (!soundBtn) return;
+    const paint = () => {
+      soundBtn.textContent = soundOn ? "🔊" : "🔇";
+      soundBtn.classList.toggle("muted", !soundOn);
+      soundBtn.title = soundOn ? "關閉音效" : "開啟音效";
+    };
+    paint();
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      try { localStorage.setItem("sg_sound", soundOn ? "on" : "off"); } catch (e) {}
+      paint();
+      if (soundOn) { ensureAudio(); sfx("select"); }
+    });
+  }
+
+  // ---------- 視覺回饋：漣漪、火花、震屏、碎片 ----------
+  function fxEl(cls, x, y, color, life) {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    if (color) el.style.setProperty("--fx", color);
+    fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), life);
+    return el;
+  }
+  function ripple(x, y, color) { fxEl("sg-ripple", x, y, color, 600); }
+  function shock(x, y, color) { fxEl("sg-shock", x, y, color, 450); }
+  function dust(x, y, color) { fxEl("sg-dust", x, y, color, 550); }
+  function sparks(x, y, color, count) {
+    const n = count || 6;
+    for (let i = 0; i < n; i++) {
+      const el = fxEl("sg-spark", x, y, color, 520);
+      const ang = Math.random() * Math.PI * 2;
+      const r = 18 + Math.random() * 30;
+      el.style.setProperty("--sx", Math.cos(ang) * r + "px");
+      el.style.setProperty("--sy", Math.sin(ang) * r + "px");
+      el.style.animationDelay = (Math.random() * 60) + "ms";
+    }
+  }
+  function shake(hard) {
+    arena.classList.remove("shake", "shake-hard");
+    void arena.offsetWidth;
+    arena.classList.add(hard ? "shake-hard" : "shake");
+    setTimeout(() => arena.classList.remove("shake", "shake-hard"), hard ? 480 : 290);
+  }
+  function flash(side) {
+    const cls = side === "player" ? "flash-player" : "flash-enemy";
+    arena.classList.remove("flash-player", "flash-enemy");
+    void arena.offsetWidth;
+    arena.classList.add(cls);
+    setTimeout(() => arena.classList.remove(cls), 240);
+  }
+  function confetti() {
+    const colors = ["#a855f7", "#f59e0b", "#22c55e", "#3b82f6", "#ef4444", "#eab308"];
+    for (let i = 0; i < 36; i++) {
+      const el = document.createElement("div");
+      el.className = "sg-confetti";
+      el.style.left = Math.random() * 100 + "%";
+      el.style.top = "-4%";
+      el.style.setProperty("--fx", colors[i % colors.length]);
+      el.style.animationDelay = Math.random() * 0.5 + "s";
+      el.style.animationDuration = 1.2 + Math.random() * 0.7 + "s";
+      fxLayer.appendChild(el);
+      setTimeout(() => el.remove(), 2400);
+    }
+  }
+
   function getWins() {
     try { return parseInt(localStorage.getItem("sg_wins") || "0", 10) || 0; }
     catch (e) { return 0; }
@@ -82,6 +208,7 @@
     towersLayer.innerHTML = "";
     unitsLayer.innerHTML = "";
     fxLayer.innerHTML = "";
+    arena.classList.remove("shake", "shake-hard", "flash-player", "flash-enemy");
     overlay.classList.add("hidden");
 
     state = {
@@ -129,9 +256,18 @@
         '<div class="sg-card-trait">' + card.trait + "</div>";
       btn.addEventListener("click", () => {
         if (!state.running) return;
-        if (card.cost > state.elixir) { flashHint("⚡ 能量不足"); return; }
+        if (card.cost > state.elixir) {
+          flashHint("⚡ 能量不足");
+          btn.classList.add("deny");
+          setTimeout(() => btn.classList.remove("deny"), 300);
+          sfx("deny");
+          return;
+        }
         state.selected = state.selected === i ? -1 : i;
-        renderHand();
+        btn.classList.add("tap");
+        setTimeout(() => btn.classList.remove("tap"), 140);
+        sfx("select");
+        render();
       });
       handEl.appendChild(btn);
     });
@@ -142,7 +278,13 @@
   function flashHint(text) {
     const token = ++hintToken;
     hintEl.textContent = text;
-    setTimeout(() => { if (hintToken === token) hintEl.textContent = "選一張卡片，再點擊我方半場（下半場）出兵"; }, 1200);
+    hintEl.classList.add("error");
+    setTimeout(() => {
+      if (hintToken === token) {
+        hintEl.textContent = "選一張卡片，再點擊我方半場（下半場）出兵";
+        hintEl.classList.remove("error");
+      }
+    }, 1200);
   }
 
   function spawn(team, card, x, y) {
@@ -164,7 +306,14 @@
       u.el = el;
       state.units.push(u);
     }
-    burst(x, y, card.color, card.count > 1 ? "✨" : "💫");
+    const ring = team === "player" ? "#a855f7" : "#ef4444";
+    ripple(x, y, ring);
+    dust(x, y, card.color);
+    sparks(x, y, card.color, card.count > 1 ? 10 : 6);
+    if (team === "player") {
+      floater("出兵！", { x, y }, "info");
+      sfx("deploy");
+    }
   }
 
   function burst(x, y, color, text) {
@@ -178,14 +327,14 @@
     setTimeout(() => el.remove(), 700);
   }
 
-  function floater(text, ent) {
+  function floater(text, ent, cls) {
     const el = document.createElement("div");
-    el.className = "sg-floater";
+    el.className = "sg-floater" + (cls ? " " + cls : "");
     el.textContent = text;
     el.style.left = ent.x + "%";
     el.style.top = ent.y + "%";
     fxLayer.appendChild(el);
-    setTimeout(() => el.remove(), 700);
+    setTimeout(() => el.remove(), cls === "crit" ? 950 : 750);
   }
 
   function pickTarget(u) {
@@ -210,9 +359,11 @@
     if (!target || !target.alive) return;
     const now = performance.now();
     let final = dmg;
+    let crit = false;
     if (effects && effects.execute && target.hp / target.maxHp <= effects.execute) {
       final *= 2;
-      floater("斬殺!", target);
+      crit = true;
+      floater("斬殺!", target, "crit");
     }
     target.hp -= final;
     if (effects && effects.slow) {
@@ -224,13 +375,24 @@
       target.el.classList.add("hit");
       setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
     }
-    floater("-" + final, target);
+    floater("-" + final, target, crit ? "crit" : "dmg");
+    sparks(target.x, target.y, crit ? "#fde047" : "#fbbf24", crit ? 10 : 5);
+    shock(target.x, target.y, crit ? "#fde047" : "#f8fafc");
+    sfx(crit ? "crit" : "hit");
+    if (target.isTower) flash(target.team);
+
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
       if (target.el) target.el.remove();
       target.el = null;
       burst(target.x, target.y, "#f87171", "💥");
+      sparks(target.x, target.y, "#f87171", 16);
+      shock(target.x, target.y, "#f87171");
+      shake(target.isTower);
+      sfx("boom");
+    } else if (target.isTower) {
+      shake(crit);
     }
   }
 
@@ -253,15 +415,20 @@
   }
 
   function shoot(source, target, dmg, splash, team, color, towerShot, pierce, effects) {
+    const bulletColor = color || "#fbbf24";
     const el = document.createElement("div");
-    el.className = "sg-bullet" + (splash ? " splash" : "") + (towerShot ? " tower" : "");
-    if (color) el.style.setProperty("--sg-bullet", color);
+    el.className = "sg-bullet" + (splash ? " splash" : "") + (towerShot ? " tower" : "") +
+      (target.x < source.x ? " trail-left" : " trail-right");
+    el.style.setProperty("--sg-bullet", bulletColor);
     fxLayer.appendChild(el);
     state.projectiles.push({
       x: source.x, y: source.y,
       target, tx: target.x, ty: target.y,
-      dmg, splash, team, el, pierce: pierce || 0, effects: effects || null,
+      dmg, splash, team, el, color: bulletColor,
+      pierce: pierce || 0, effects: effects || null,
     });
+    sparks(source.x, source.y, bulletColor, 3);
+    sfx("shoot");
   }
 
   function updateUnits(dt) {
@@ -290,7 +457,7 @@
         const effects = {};
         if (u.card.combo) {
           u.hits++;
-          if (u.hits % 3 === 0) { dmg *= 2; floater("突刺!", u); }
+          if (u.hits % 3 === 0) { dmg *= 2; floater("突刺!", u, "crit"); }
         }
         if (u.card.execute) effects.execute = u.card.execute;
         if (u.card.slow) { effects.slow = u.card.slow; effects.slowPct = u.card.slowPct; }
@@ -331,6 +498,8 @@
       const len = Math.hypot(dx, dy);
       const step = 75 * dt;
       if (len <= step || len < 0.6) {
+        shock(p.tx, p.ty, p.color);
+        sparks(p.tx, p.ty, p.color, p.splash ? 10 : 4);
         dealDamage(p.target, p.dmg, p.splash, p.team, p.effects, p.pierce);
         p.el.remove();
         p.done = true;
@@ -350,10 +519,12 @@
     timerEl.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
     fillEl.style.width = (state.elixir / 10 * 100) + "%";
     elixirTextEl.textContent = Math.floor(state.elixir) + " / 10";
+    const now = performance.now();
     for (const t of state.towers) {
       if (!t.el) continue;
       t.el.style.left = t.x + "%";
       t.el.style.top = t.y + "%";
+      t.el.classList.toggle("low", t.hp / t.maxHp <= 0.35);
       const fill = t.el.querySelector(".sg-hpfill");
       if (fill) fill.style.width = (t.hp / t.maxHp * 100) + "%";
     }
@@ -361,12 +532,18 @@
       if (!u.el) continue;
       u.el.style.left = u.x + "%";
       u.el.style.top = u.y + "%";
+      u.el.classList.toggle("slow", now < u.slowUntil);
+      u.el.classList.toggle("stun", now < u.stunUntil);
+      u.el.classList.toggle("regen", !!u.card.regen && u.hp < u.maxHp);
+      u.el.classList.toggle("low", u.hp / u.maxHp <= 0.35);
       const fill = u.el.querySelector(".sg-hpfill");
       if (fill) fill.style.width = (u.hp / u.maxHp * 100) + "%";
     }
     for (const btn of handEl.children) {
-      const card = state.hand[Array.prototype.indexOf.call(handEl.children, btn)];
+      const idx = Array.prototype.indexOf.call(handEl.children, btn);
+      const card = state.hand[idx];
       if (card) btn.classList.toggle("poor", card.cost > state.elixir);
+      btn.classList.toggle("selected", state.selected === idx);
     }
   }
 
@@ -393,6 +570,8 @@
       ? "雙方塔數相同，實力不分上下"
       : (win ? "成功拆掉敵方國王塔 🎉" : "敵方國王塔還站著，再試一次吧");
     overlay.classList.remove("hidden");
+    if (win) { sfx("win"); confetti(); shake(true); }
+    else if (!draw) { sfx("lose"); shake(false); }
   }
 
   function loop(now) {
@@ -432,24 +611,42 @@
   }
 
   arena.addEventListener("click", (e) => {
-    if (!state.running || state.selected < 0) return;
+    if (!state.running) return;
     const rect = arena.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width * 100;
     const y = (e.clientY - rect.top) / rect.height * 100;
-    if (y < 56) { flashHint("請點我方半場（下半場）出兵"); return; }
-    const card = state.hand[state.selected];
+    if (state.selected < 0) {
+      flashHint("先選一張卡片再出兵");
+      ripple(x, y, "#94a3b8");
+      sfx("deny");
+      return;
+    }
+    if (y < 56) {
+      flashHint("請點我方半場（下半場）出兵");
+      ripple(x, y, "#ef4444");
+      sfx("deny");
+      return;
+    }
+    const slot = state.selected;
+    const card = state.hand[slot];
     if (!card || card.cost > state.elixir) return;
     state.elixir -= card.cost;
     spawn("player", card, x, y);
     state.deck.push(card);
-    state.hand[state.selected] = state.deck.shift();
+    state.hand[slot] = state.deck.shift();
     state.selected = -1;
     renderHand();
+    const newBtn = handEl.children[slot];
+    if (newBtn) {
+      newBtn.classList.add("deployed");
+      setTimeout(() => newBtn.classList.remove("deployed"), 380);
+    }
     render();
   });
 
   q("#sg-restart").addEventListener("click", reset);
   q("#sg-again").addEventListener("click", reset);
+  initSoundButton();
 
   reset();
   requestAnimationFrame(loop);
