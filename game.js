@@ -154,39 +154,7 @@
       el.style.animationDelay = (Math.random() * 60) + "ms";
     }
   }
-  function shake(hard) {
-    arena.classList.remove("shake", "shake-hard");
-    void arena.offsetWidth;
-    arena.classList.add(hard ? "shake-hard" : "shake");
-    setTimeout(() => arena.classList.remove("shake", "shake-hard"), hard ? 640 : 360);
-  }
-  function flash(side) {
-    const cls = side === "player" ? "flash-player" : "flash-enemy";
-    arena.classList.remove("flash-player", "flash-enemy");
-    void arena.offsetWidth;
-    arena.classList.add(cls);
-    setTimeout(() => arena.classList.remove(cls), 280);
-  }
-  function flashImpact() {
-    arena.classList.remove("flash-impact");
-    void arena.offsetWidth;
-    arena.classList.add("flash-impact");
-    setTimeout(() => arena.classList.remove("flash-impact"), 160);
-  }
-  function confetti() {
-    const colors = ["#a855f7", "#f59e0b", "#22c55e", "#3b82f6", "#ef4444", "#eab308"];
-    for (let i = 0; i < 36; i++) {
-      const el = document.createElement("div");
-      el.className = "sg-confetti";
-      el.style.left = Math.random() * 100 + "%";
-      el.style.top = "-4%";
-      el.style.setProperty("--fx", colors[i % colors.length]);
-      el.style.animationDelay = Math.random() * 0.5 + "s";
-      el.style.animationDuration = 1.2 + Math.random() * 0.7 + "s";
-      fxLayer.appendChild(el);
-      setTimeout(() => el.remove(), 2400);
-    }
-  }
+  // 全畫面特效已移除：只保留點擊位置 / 互動單位附近的局部特效
 
   function getWins() {
     try { return parseInt(localStorage.getItem("sg_wins") || "0", 10) || 0; }
@@ -215,7 +183,7 @@
     towersLayer.innerHTML = "";
     unitsLayer.innerHTML = "";
     fxLayer.innerHTML = "";
-    arena.classList.remove("shake", "shake-hard", "flash-player", "flash-enemy", "flash-impact");
+    // no-op: kept for compatibility
     overlay.classList.add("hidden");
 
     state = {
@@ -305,9 +273,9 @@
         hits: 0, slowUntil: 0, slowPct: 1, stunUntil: 0,
       };
       const el = document.createElement("div");
-      el.className = "sg-unit " + team + (card.count > 1 ? " count3" : "");
+      el.className = "sg-unit " + team + " unit-" + card.id + (card.count > 1 ? " count3" : "");
       el.innerHTML =
-        '<span class="sg-emoji">' + card.emoji + "</span>" +
+        '<span class="sg-emoji" aria-label="' + card.name + '">' + card.emoji + "</span>" +
         '<div class="sg-hpbar small"><div class="sg-hpfill"></div></div>';
       unitsLayer.appendChild(el);
       u.el = el;
@@ -320,7 +288,6 @@
     sparks(x, y, card.color, card.count > 1 ? 14 : 9);
     if (team === "player") {
       floater("出兵！", { x, y }, "info big");
-      flashImpact();
       sfx("deploy");
     }
   }
@@ -389,24 +356,24 @@
     impact(target.x, target.y, crit ? "#fde047" : "#fbbf24");
     sparks(target.x, target.y, crit ? "#fde047" : "#fbbf24", crit ? 14 : 7);
     shock(target.x, target.y, crit ? "#fde047" : "#f8fafc");
-    if (crit) flashImpact();
     sfx(crit ? "crit" : "hit");
-    if (target.isTower) flash(target.team);
 
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
+      const tx = target.x, ty = target.y;
       if (target.el) target.el.remove();
       target.el = null;
-      burst(target.x, target.y, "#f87171", "💥");
-      impact(target.x, target.y, "#f87171");
-      sparks(target.x, target.y, "#f87171", 22);
-      shock(target.x, target.y, "#f87171");
-      flashImpact();
-      shake(target.isTower);
+      burst(tx, ty, "#f87171", "💥");
+      impact(tx, ty, "#f87171");
+      sparks(tx, ty, "#f87171", 22);
+      shock(tx, ty, "#f87171");
+      if (target.isTower) {
+        // 塔倒塌：局部碎片感，但不震動整個畫面
+        dust(tx, ty, "#fca5a5");
+        sparks(tx, ty, "#fde68a", 18);
+      }
       sfx("boom");
-    } else if (target.isTower) {
-      shake(crit);
     }
   }
 
@@ -585,8 +552,8 @@
       ? "雙方塔數相同，實力不分上下"
       : (win ? "成功拆掉敵方國王塔 🎉" : "敵方國王塔還站著，再試一次吧");
     overlay.classList.remove("hidden");
-    if (win) { sfx("win"); confetti(); shake(true); }
-    else if (!draw) { sfx("lose"); shake(false); }
+    if (win) { sfx("win"); }
+    else if (!draw) { sfx("lose"); }
   }
 
   function loop(now) {
