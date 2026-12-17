@@ -316,6 +316,17 @@
   background: radial-gradient(ellipse, rgba(20,20,20,0.45), transparent 72%);
   filter: blur(1px);
   z-index: -1;
+  animation: sg-shadow-step 0.38s ease-in-out infinite alternate;
+}
+@keyframes sg-shadow-step {
+  from { transform: translateX(-50%) skewX(-8deg) scaleX(1); opacity: 0.9; }
+  to { transform: translateX(-50%) skewX(-8deg) scaleX(0.75); opacity: 0.55; }
+}
+.sg-unit .sg-body {
+  position: relative;
+  display: block;
+  animation: sg-march 0.38s ease-in-out infinite alternate;
+  transform-origin: 50% 85%;
 }
 .sg-unit .sg-emoji {
   position: relative;
@@ -331,9 +342,20 @@
     drop-shadow(0 1px 0 rgba(255,255,255,0.55))
     drop-shadow(0 4px 3px rgba(0,0,0,0.45))
     drop-shadow(0 0 1px rgba(0,0,0,0.35));
-  animation: sg-bob 0.9s ease-in-out infinite alternate;
   transform-origin: 50% 85%;
 }
+.sg-unit .sg-face {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 14px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+  animation: sg-face-bob 0.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.sg-unit.player .sg-face { transform-origin: center; }
+.sg-unit.enemy .sg-face { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
 .sg-unit.player .sg-emoji {
   filter:
     drop-shadow(0 0 2px rgba(59,130,246,0.9))
@@ -358,9 +380,13 @@
 .sg-unit.count3 .sg-emoji { font-size: 22px; }
 .sg-unit.count3::before { width: 20px; height: 6px; bottom: 6px; }
 
-@keyframes sg-bob {
-  from { transform: translateY(1px) rotate(var(--rot, -6deg)); }
-  to   { transform: translateY(-4px) rotate(calc(var(--rot, -6deg) + 8deg)); }
+@keyframes sg-march {
+  from { transform: translateY(0) rotate(calc(var(--rot, -6deg) - 4deg)) scaleX(1); }
+  to   { transform: translateY(-4px) rotate(calc(var(--rot, -6deg) + 6deg)) scaleX(0.96); }
+}
+@keyframes sg-face-bob {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-2px) scale(1.08); }
 }
 .sg-unit.unit-pencil { --rot: -18deg; }
 .sg-unit.unit-pen { --rot: -20deg; }
@@ -380,17 +406,18 @@
 .sg-unit.slow .sg-emoji {
   filter: saturate(0.45) hue-rotate(20deg) drop-shadow(0 0 6px #38bdf8) drop-shadow(0 4px 3px rgba(0,0,0,0.4)) !important;
 }
-.sg-unit.stun .sg-emoji { animation-play-state: paused; }
-.sg-unit.stun .sg-emoji::after {
+.sg-unit.stun .sg-body,
+.sg-unit.stun::before { animation-play-state: paused; }
+.sg-unit.stun .sg-face::after {
   content: "💫";
   position: absolute;
-  top: -14px;
-  right: -12px;
-  font-size: 16px;
+  top: -10px;
+  left: -10px;
+  font-size: 14px;
   animation: sg-spin 1s linear infinite;
-  filter: none;
 }
 .sg-unit.regen .sg-emoji { animation: sg-regen 1.1s ease-in-out infinite; }
+.sg-unit.stun .sg-emoji { }
 .sg-unit .sg-hpbar.small { width: 30px; height: 5px; margin-top: 3px; }
 .sg-unit.hit { filter: brightness(3) drop-shadow(0 0 10px #fff); }
 .sg-tower.hit { filter: brightness(3) drop-shadow(0 0 12px #fff); }
@@ -532,6 +559,111 @@
 }
 
 /* confetti removed (no full-screen effects) */
+
+/* ---------- 文具專屬攻擊特效（非光圈） ---------- */
+.sg-slash {
+  position: absolute;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff 30%, var(--fx, #fde047) 60%, transparent);
+  box-shadow: 0 0 10px var(--fx, #fde047);
+  transform: translate(-50%, -50%) rotate(var(--ang, 0deg));
+  animation: sg-slash 0.32s ease-out forwards;
+}
+.sg-slash::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
+  filter: blur(1px);
+}
+@keyframes sg-slash {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) scaleX(0.2); }
+  30% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) scaleX(1.2); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) scaleX(1.5); }
+}
+.sg-slash.cut {
+  width: 38px;
+  height: 5px;
+  background: linear-gradient(90deg, transparent, #fff 35%, #cbd5e1 65%, transparent);
+  box-shadow: 0 0 8px #f8fafc;
+}
+.sg-slash.cut::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 4px;
+  transform: translate(-50%, -50%) rotate(75deg);
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff 35%, #cbd5e1 65%, transparent);
+  box-shadow: 0 0 8px #f8fafc;
+}
+.sg-slash.stab { width: 30px; height: 3px; }
+.sg-slash.ruler { width: 46px; height: 5px; }
+.sg-slash.tower { width: 28px; height: 4px; }
+
+.sg-ink {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50% 50% 50% 10%;
+  background: var(--fx, #60a5fa);
+  box-shadow: 0 0 6px var(--fx, #60a5fa);
+  transform: translate(-50%, -50%);
+  animation: sg-ink 0.5s ease-out forwards;
+}
+.sg-ink.splat {
+  width: 10px;
+  height: 10px;
+  border-radius: 40% 60% 55% 45%;
+}
+@keyframes sg-ink {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% + var(--sy, 0px))) scale(1.8); }
+}
+
+.sg-chip {
+  position: absolute;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--fx, #bfdbfe);
+  box-shadow: 0 0 4px var(--fx, #bfdbfe);
+  transform: translate(-50%, -50%) rotate(var(--ang, 0deg));
+  animation: sg-chip 0.35s ease-out forwards;
+}
+@keyframes sg-chip {
+  from { opacity: 1; transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -80%) rotate(calc(var(--ang, 0deg) + 90deg)) scale(0.4); }
+}
+
+.sg-staple {
+  position: absolute;
+  width: 14px;
+  height: 10px;
+  border: 2px solid var(--fx, #ddd6fe);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  box-shadow: 0 0 8px var(--fx, #c4b5fd);
+  transform: translate(-50%, -50%) rotate(var(--ang, 0deg));
+  animation: sg-staple 0.4s ease-out forwards;
+}
+.sg-staple::after {
+  content: "";
+  position: absolute;
+  left: 1px; right: 1px; top: 2px; bottom: 0;
+  border: 1px solid rgba(255,255,255,0.7);
+  border-bottom: 0;
+}
+@keyframes sg-staple {
+  0% { opacity: 0; transform: translate(-50%, -80%) rotate(var(--ang, 0deg)) scale(0.4); }
+  40% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -30%) rotate(var(--ang, 0deg)) scale(0.8); }
+}
 
 /* ---------- 能量條 ---------- */
 .sg-elixir {

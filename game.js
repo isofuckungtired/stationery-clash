@@ -130,6 +130,8 @@
 
   // ---------- 視覺回饋：漣漪、火花、震屏、碎片 ----------
   function fxEl(cls, x, y, color, life) {
+    // 叢集時避免特效堆太多光圈
+    if (fxLayer.childElementCount > 90 && !/sg-floater|sg-slash|sg-cut|sg-ink|sg-staple/.test(cls)) return null;
     const el = document.createElement("div");
     el.className = cls;
     el.style.left = x + "%";
@@ -139,20 +141,100 @@
     setTimeout(() => el.remove(), life);
     return el;
   }
-  function ripple(x, y, color) { fxEl("sg-ripple", x, y, color, 750); }
-  function shock(x, y, color) { fxEl("sg-shock", x, y, color, 600); }
-  function dust(x, y, color) { fxEl("sg-dust", x, y, color, 700); }
-  function impact(x, y, color) { fxEl("sg-impact", x, y, color, 550); }
+  function ripple(x, y, color) { fxEl("sg-ripple", x, y, color, 650); }
+  function dust(x, y, color) { fxEl("sg-dust", x, y, color, 600); }
   function sparks(x, y, color, count) {
-    const n = count || 6;
+    const n = count || 5;
     for (let i = 0; i < n; i++) {
-      const el = fxEl("sg-spark", x, y, color, 660);
+      const el = fxEl("sg-spark", x, y, color, 560);
+      if (!el) break;
       const ang = Math.random() * Math.PI * 2;
-      const r = 28 + Math.random() * 38;
+      const r = 18 + Math.random() * 28;
       el.style.setProperty("--sx", Math.cos(ang) * r + "px");
       el.style.setProperty("--sy", Math.sin(ang) * r + "px");
-      el.style.animationDelay = (Math.random() * 60) + "ms";
+      el.style.animationDelay = (Math.random() * 40) + "ms";
     }
+  }
+
+  // 依文具種類顯示不同攻擊特效（避免一律光圈）
+  function attackFx(x, y, card, opts) {
+    const o = opts || {};
+    const id = (card && card.id) || (o.tower ? "tower" : "pencil");
+    const crit = !!o.crit;
+    const n = crit ? 2 : 1;
+
+    if (id === "scissor") {
+      for (let i = 0; i < n; i++) {
+        const el = fxEl("sg-slash cut", x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, "#e2e8f0", 420);
+        if (el) el.style.setProperty("--ang", (Math.random() * 120 - 60) + "deg");
+      }
+      sparks(x, y, "#f8fafc", crit ? 8 : 4);
+      return;
+    }
+    if (id === "pencil") {
+      for (let i = 0; i < n; i++) {
+        const el = fxEl("sg-slash stab", x, y, "#facc15", 360);
+        if (el) el.style.setProperty("--ang", (Math.random() * 50 - 25) + "deg");
+      }
+      sparks(x, y, "#fde68a", crit ? 8 : 4);
+      return;
+    }
+    if (id === "ruler") {
+      const el = fxEl("sg-slash ruler", x, y, "#67e8f9", 420);
+      if (el) el.style.setProperty("--ang", (Math.random() * 40 - 20) + "deg");
+      sparks(x, y, "#a7f3d0", crit ? 7 : 4);
+      return;
+    }
+    if (id === "pen") {
+      for (let i = 0; i < 3; i++) {
+        const el = fxEl("sg-ink", x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 3, "#60a5fa", 520);
+        if (el) {
+          el.style.setProperty("--sx", (Math.random() - 0.5) * 18 + "px");
+          el.style.setProperty("--sy", (Math.random() - 0.5) * 18 + "px");
+        }
+      }
+      sparks(x, y, "#93c5fd", crit ? 6 : 3);
+      return;
+    }
+    if (id === "crayon") {
+      const colors = ["#fb7185", "#f59e0b", "#4ade80", "#60a5fa", "#c084fc"];
+      for (let i = 0; i < (crit ? 7 : 5); i++) {
+        const el = fxEl("sg-ink splat", x + (Math.random() - 0.5) * 5, y + (Math.random() - 0.5) * 5, colors[i % colors.length], 620);
+        if (el) {
+          el.style.setProperty("--sx", (Math.random() - 0.5) * 26 + "px");
+          el.style.setProperty("--sy", (Math.random() - 0.5) * 26 + "px");
+        }
+      }
+      return;
+    }
+    if (id === "clip") {
+      for (let i = 0; i < 4; i++) {
+        const el = fxEl("sg-spark", x, y, "#93c5fd", 520);
+        if (!el) break;
+        const ang = Math.random() * Math.PI * 2;
+        const r = 10 + Math.random() * 18;
+        el.style.setProperty("--sx", Math.cos(ang) * r + "px");
+        el.style.setProperty("--sy", Math.sin(ang) * r + "px");
+      }
+      const el = fxEl("sg-chip", x, y, "#bfdbfe", 360);
+      if (el) el.style.setProperty("--ang", Math.random() * 180 + "deg");
+      return;
+    }
+    if (id === "eraser") {
+      dust(x, y, "#fbcfe8");
+      sparks(x, y, "#fce7f3", crit ? 6 : 3);
+      return;
+    }
+    if (id === "stapler") {
+      const el = fxEl("sg-staple", x, y, "#c4b5fd", 420);
+      if (el) el.style.setProperty("--ang", (Math.random() * 40 - 20) + "deg");
+      sparks(x, y, "#ddd6fe", crit ? 8 : 5);
+      return;
+    }
+    // tower / fallback
+    const el = fxEl("sg-slash tower", x, y, "#fbbf24", 340);
+    if (el) el.style.setProperty("--ang", (Math.random() * 60 - 30) + "deg");
+    sparks(x, y, "#fde68a", crit ? 7 : 4);
   }
   // 全畫面特效已移除：只保留點擊位置 / 互動單位附近的局部特效
 
@@ -205,11 +287,11 @@
 
     state.towers = [
       makeTower("player", "king",    50, 90, 1100, 32, 16, 1.1, null),
-      makeTower("player", "princess", 20, 82, 650,  26, 15, 0.9, "left"),
-      makeTower("player", "princess", 80, 82, 650,  26, 15, 0.9, "right"),
+      makeTower("player", "princess", 20, 82, 650,  26, 18, 0.9, "left"),
+      makeTower("player", "princess", 80, 82, 650,  26, 18, 0.9, "right"),
       makeTower("enemy",  "king",    50, 10, 1100, 32, 16, 1.1, null),
-      makeTower("enemy",  "princess", 20, 18, 650,  26, 15, 0.9, "left"),
-      makeTower("enemy",  "princess", 80, 18, 650,  26, 15, 0.9, "right"),
+      makeTower("enemy",  "princess", 20, 18, 650,  26, 18, 0.9, "left"),
+      makeTower("enemy",  "princess", 80, 18, 650,  26, 18, 0.9, "right"),
     ];
 
     winsEl.textContent = "🏆 " + state.wins;
@@ -272,10 +354,17 @@
         hp: card.hp, maxHp: card.hp, cd: Math.random() * 0.3, alive: true, el: null,
         hits: 0, slowUntil: 0, slowPct: 1, stunUntil: 0,
       };
+      const faces = team === "player"
+        ? ["😤", "😎", "🫡", "😄"]
+        : ["😈", "😠", "👿", "😤"];
+      const face = faces[Math.floor(Math.random() * faces.length)];
       const el = document.createElement("div");
       el.className = "sg-unit " + team + " unit-" + card.id + (card.count > 1 ? " count3" : "");
       el.innerHTML =
-        '<span class="sg-emoji" aria-label="' + card.name + '">' + card.emoji + "</span>" +
+        '<span class="sg-body">' +
+          '<span class="sg-emoji" aria-label="' + card.name + '">' + card.emoji + "</span>" +
+          '<span class="sg-face">' + face + "</span>" +
+        "</span>" +
         '<div class="sg-hpbar small"><div class="sg-hpfill"></div></div>';
       unitsLayer.appendChild(el);
       u.el = el;
@@ -283,9 +372,8 @@
     }
     const ring = team === "player" ? "#a855f7" : "#ef4444";
     ripple(x, y, ring);
-    impact(x, y, ring);
     dust(x, y, card.color);
-    sparks(x, y, card.color, card.count > 1 ? 14 : 9);
+    sparks(x, y, card.color, card.count > 1 ? 8 : 5);
     if (team === "player") {
       floater("出兵！", { x, y }, "info big");
       sfx("deploy");
@@ -331,7 +419,7 @@
     return towerBest;
   }
 
-  function applyDamage(target, dmg, attackerTeam, effects) {
+  function applyDamage(target, dmg, attackerTeam, effects, sourceCard) {
     if (!target || !target.alive) return;
     const now = performance.now();
     let final = dmg;
@@ -353,9 +441,8 @@
       setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
     }
     floater("-" + final, target, crit ? "crit" : "dmg");
-    impact(target.x, target.y, crit ? "#fde047" : "#fbbf24");
-    sparks(target.x, target.y, crit ? "#fde047" : "#fbbf24", crit ? 14 : 7);
-    shock(target.x, target.y, crit ? "#fde047" : "#f8fafc");
+    // 只在受擊單位附近顯示對應文具特效（不使用大範圍光圈）
+    attackFx(target.x, target.y, sourceCard, { crit, tower: !sourceCard });
     sfx(crit ? "crit" : "hit");
 
     if (target.hp <= 0) {
@@ -365,37 +452,35 @@
       if (target.el) target.el.remove();
       target.el = null;
       burst(tx, ty, "#f87171", "💥");
-      impact(tx, ty, "#f87171");
-      sparks(tx, ty, "#f87171", 22);
-      shock(tx, ty, "#f87171");
+      sparks(tx, ty, "#f87171", 10);
+      dust(tx, ty, "#fca5a5");
       if (target.isTower) {
-        // 塔倒塌：局部碎片感，但不震動整個畫面
-        dust(tx, ty, "#fca5a5");
-        sparks(tx, ty, "#fde68a", 18);
+        sparks(tx, ty, "#fde68a", 12);
+        dust(tx, ty, "#fde68a");
       }
       sfx("boom");
     }
   }
 
-  function dealDamage(target, dmg, splash, attackerTeam, effects, pierce) {
+  function dealDamage(target, dmg, splash, attackerTeam, effects, pierce, sourceCard) {
     if (!target) return;
-    if (!splash && !pierce) { applyDamage(target, dmg, attackerTeam, effects); return; }
+    if (!splash && !pierce) { applyDamage(target, dmg, attackerTeam, effects, sourceCard); return; }
     if (pierce) {
-      applyDamage(target, dmg, attackerTeam, effects);
+      applyDamage(target, dmg, attackerTeam, effects, sourceCard);
       const others = state.units
         .filter((e) => e.team !== attackerTeam && e.alive && e !== target && dist(e, target) <= 6)
         .slice(0, pierce);
-      for (const e of others) applyDamage(e, dmg, attackerTeam, effects);
+      for (const e of others) applyDamage(e, dmg, attackerTeam, effects, sourceCard);
       return;
     }
     const victims = state.units.concat(state.towers);
     for (const e of victims) {
       if (e.team === attackerTeam || !e.alive) continue;
-      if (dist(e, target) <= splash) applyDamage(e, dmg, attackerTeam, effects);
+      if (dist(e, target) <= splash) applyDamage(e, dmg, attackerTeam, effects, sourceCard);
     }
   }
 
-  function shoot(source, target, dmg, splash, team, color, towerShot, pierce, effects) {
+  function shoot(source, target, dmg, splash, team, color, towerShot, pierce, effects, sourceCard) {
     const bulletColor = color || "#fbbf24";
     const el = document.createElement("div");
     el.className = "sg-bullet" + (splash ? " splash" : "") + (towerShot ? " tower" : "") +
@@ -407,8 +492,9 @@
       target, tx: target.x, ty: target.y,
       dmg, splash, team, el, color: bulletColor,
       pierce: pierce || 0, effects: effects || null,
+      sourceCard: sourceCard || null,
     });
-    sparks(source.x, source.y, bulletColor, 3);
+    sparks(source.x, source.y, bulletColor, 2);
     sfx("shoot");
   }
 
@@ -444,9 +530,9 @@
         if (u.card.slow) { effects.slow = u.card.slow; effects.slowPct = u.card.slowPct; }
         if (u.card.stun) effects.stun = u.card.stun;
         if (u.card.ranged) {
-          shoot(u, target, dmg, u.card.splash || 0, u.team, u.card.color, false, u.card.pierce || 0, effects);
+          shoot(u, target, dmg, u.card.splash || 0, u.team, u.card.color, false, u.card.pierce || 0, effects, u.card);
         } else {
-          dealDamage(target, dmg, 0, u.team, effects, 0);
+          dealDamage(target, dmg, 0, u.team, effects, 0, u.card);
         }
       }
     }
@@ -466,7 +552,7 @@
       }
       if (best) {
         t.cd = t.atk;
-        shoot(t, best, t.dmg, 0, t.team, "#fbbf24", true);
+        shoot(t, best, t.dmg, 0, t.team, "#fbbf24", true, 0, null, null);
       }
     }
   }
@@ -479,10 +565,14 @@
       const len = Math.hypot(dx, dy);
       const step = 75 * dt;
       if (len <= step || len < 0.6) {
-        if (p.splash) impact(p.tx, p.ty, p.color);
-        shock(p.tx, p.ty, p.color);
-        sparks(p.tx, p.ty, p.color, p.splash ? 14 : 6);
-        dealDamage(p.target, p.dmg, p.splash, p.team, p.effects, p.pierce);
+        // 落點小特效（局部），實際命中特效由 attackFx 依文具種類顯示
+        if (p.splash) {
+          dust(p.tx, p.ty, p.color);
+          sparks(p.tx, p.ty, p.color, 8);
+        } else {
+          sparks(p.tx, p.ty, p.color, 3);
+        }
+        dealDamage(p.target, p.dmg, p.splash, p.team, p.effects, p.pierce, p.sourceCard);
         p.el.remove();
         p.done = true;
       } else {
