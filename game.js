@@ -139,15 +139,16 @@
     setTimeout(() => el.remove(), life);
     return el;
   }
-  function ripple(x, y, color) { fxEl("sg-ripple", x, y, color, 600); }
-  function shock(x, y, color) { fxEl("sg-shock", x, y, color, 450); }
-  function dust(x, y, color) { fxEl("sg-dust", x, y, color, 550); }
+  function ripple(x, y, color) { fxEl("sg-ripple", x, y, color, 750); }
+  function shock(x, y, color) { fxEl("sg-shock", x, y, color, 600); }
+  function dust(x, y, color) { fxEl("sg-dust", x, y, color, 700); }
+  function impact(x, y, color) { fxEl("sg-impact", x, y, color, 550); }
   function sparks(x, y, color, count) {
     const n = count || 6;
     for (let i = 0; i < n; i++) {
-      const el = fxEl("sg-spark", x, y, color, 520);
+      const el = fxEl("sg-spark", x, y, color, 660);
       const ang = Math.random() * Math.PI * 2;
-      const r = 18 + Math.random() * 30;
+      const r = 28 + Math.random() * 38;
       el.style.setProperty("--sx", Math.cos(ang) * r + "px");
       el.style.setProperty("--sy", Math.sin(ang) * r + "px");
       el.style.animationDelay = (Math.random() * 60) + "ms";
@@ -157,14 +158,20 @@
     arena.classList.remove("shake", "shake-hard");
     void arena.offsetWidth;
     arena.classList.add(hard ? "shake-hard" : "shake");
-    setTimeout(() => arena.classList.remove("shake", "shake-hard"), hard ? 480 : 290);
+    setTimeout(() => arena.classList.remove("shake", "shake-hard"), hard ? 640 : 360);
   }
   function flash(side) {
     const cls = side === "player" ? "flash-player" : "flash-enemy";
     arena.classList.remove("flash-player", "flash-enemy");
     void arena.offsetWidth;
     arena.classList.add(cls);
-    setTimeout(() => arena.classList.remove(cls), 240);
+    setTimeout(() => arena.classList.remove(cls), 280);
+  }
+  function flashImpact() {
+    arena.classList.remove("flash-impact");
+    void arena.offsetWidth;
+    arena.classList.add("flash-impact");
+    setTimeout(() => arena.classList.remove("flash-impact"), 160);
   }
   function confetti() {
     const colors = ["#a855f7", "#f59e0b", "#22c55e", "#3b82f6", "#ef4444", "#eab308"];
@@ -208,7 +215,7 @@
     towersLayer.innerHTML = "";
     unitsLayer.innerHTML = "";
     fxLayer.innerHTML = "";
-    arena.classList.remove("shake", "shake-hard", "flash-player", "flash-enemy");
+    arena.classList.remove("shake", "shake-hard", "flash-player", "flash-enemy", "flash-impact");
     overlay.classList.add("hidden");
 
     state = {
@@ -230,11 +237,11 @@
 
     state.towers = [
       makeTower("player", "king",    50, 90, 1100, 32, 16, 1.1, null),
-      makeTower("player", "princess", 20, 72, 650,  26, 15, 0.9, "left"),
-      makeTower("player", "princess", 80, 72, 650,  26, 15, 0.9, "right"),
+      makeTower("player", "princess", 20, 82, 650,  26, 15, 0.9, "left"),
+      makeTower("player", "princess", 80, 82, 650,  26, 15, 0.9, "right"),
       makeTower("enemy",  "king",    50, 10, 1100, 32, 16, 1.1, null),
-      makeTower("enemy",  "princess", 20, 28, 650,  26, 15, 0.9, "left"),
-      makeTower("enemy",  "princess", 80, 28, 650,  26, 15, 0.9, "right"),
+      makeTower("enemy",  "princess", 20, 18, 650,  26, 15, 0.9, "left"),
+      makeTower("enemy",  "princess", 80, 18, 650,  26, 15, 0.9, "right"),
     ];
 
     winsEl.textContent = "🏆 " + state.wins;
@@ -308,10 +315,12 @@
     }
     const ring = team === "player" ? "#a855f7" : "#ef4444";
     ripple(x, y, ring);
+    impact(x, y, ring);
     dust(x, y, card.color);
-    sparks(x, y, card.color, card.count > 1 ? 10 : 6);
+    sparks(x, y, card.color, card.count > 1 ? 14 : 9);
     if (team === "player") {
-      floater("出兵！", { x, y }, "info");
+      floater("出兵！", { x, y }, "info big");
+      flashImpact();
       sfx("deploy");
     }
   }
@@ -363,8 +372,9 @@
     if (effects && effects.execute && target.hp / target.maxHp <= effects.execute) {
       final *= 2;
       crit = true;
-      floater("斬殺!", target, "crit");
+      floater("斬殺!", target, "crit big");
     }
+    if (final >= 38) crit = true;
     target.hp -= final;
     if (effects && effects.slow) {
       target.slowUntil = now + effects.slow * 1000;
@@ -376,8 +386,10 @@
       setTimeout(() => { if (target.el) target.el.classList.remove("hit"); }, 110);
     }
     floater("-" + final, target, crit ? "crit" : "dmg");
-    sparks(target.x, target.y, crit ? "#fde047" : "#fbbf24", crit ? 10 : 5);
+    impact(target.x, target.y, crit ? "#fde047" : "#fbbf24");
+    sparks(target.x, target.y, crit ? "#fde047" : "#fbbf24", crit ? 14 : 7);
     shock(target.x, target.y, crit ? "#fde047" : "#f8fafc");
+    if (crit) flashImpact();
     sfx(crit ? "crit" : "hit");
     if (target.isTower) flash(target.team);
 
@@ -387,8 +399,10 @@
       if (target.el) target.el.remove();
       target.el = null;
       burst(target.x, target.y, "#f87171", "💥");
-      sparks(target.x, target.y, "#f87171", 16);
+      impact(target.x, target.y, "#f87171");
+      sparks(target.x, target.y, "#f87171", 22);
       shock(target.x, target.y, "#f87171");
+      flashImpact();
       shake(target.isTower);
       sfx("boom");
     } else if (target.isTower) {
@@ -457,7 +471,7 @@
         const effects = {};
         if (u.card.combo) {
           u.hits++;
-          if (u.hits % 3 === 0) { dmg *= 2; floater("突刺!", u, "crit"); }
+          if (u.hits % 3 === 0) { dmg *= 2; floater("突刺!", u, "crit big"); }
         }
         if (u.card.execute) effects.execute = u.card.execute;
         if (u.card.slow) { effects.slow = u.card.slow; effects.slowPct = u.card.slowPct; }
@@ -498,8 +512,9 @@
       const len = Math.hypot(dx, dy);
       const step = 75 * dt;
       if (len <= step || len < 0.6) {
+        if (p.splash) impact(p.tx, p.ty, p.color);
         shock(p.tx, p.ty, p.color);
-        sparks(p.tx, p.ty, p.color, p.splash ? 10 : 4);
+        sparks(p.tx, p.ty, p.color, p.splash ? 14 : 6);
         dealDamage(p.target, p.dmg, p.splash, p.team, p.effects, p.pierce);
         p.el.remove();
         p.done = true;
